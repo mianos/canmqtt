@@ -9,7 +9,7 @@ idf_component_register(SRCS "main.cpp" "CanBus.cpp" "FrameTable.cpp" "CanWebServ
                          wifimanager
                          settingsbase
                          mqttwrapper
-                         webserver
+                         webserver wifiwebserver
                          jsonwrapper
                          espressif__mqtt
                          esp_driver_twai

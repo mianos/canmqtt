@@ -124,10 +124,10 @@ bool applyOutput(OutputBank& outputs, const std::string& name, const std::string
     return true;
 }
 
-CanWebServer::CanWebServer(WebContext* ctx, Settings& settings, CanBus& bus, FrameTable& table,
+CanWebServer::CanWebServer(WifiWebContext* ctx, Settings& settings, CanBus& bus, FrameTable& table,
                            SignalTable& signals, MqttClient& mqtt, OutputBank& outputs,
                            GestureEngine& gestures, ModbusBus& modbus, CanClock& clock)
-    : WebServer(ctx), settings_(settings), bus_(bus), table_(table), signals_(signals),
+    : WifiWebServer(ctx), settings_(settings), bus_(bus), table_(table), signals_(signals),
       mqtt_(mqtt), outputs_(outputs), gestures_(gestures), modbus_(modbus), clock_(clock) {}
 
 esp_err_t CanWebServer::start() {
@@ -338,10 +338,10 @@ esp_err_t CanWebServer::config_reset_post_handler(httpd_req_t* req) {
     esp_err_t r = send_json(req, resp);
 
     if (wipe_wifi) {
-        if (self->webContext && self->webContext->wifiManager) {
+        if (self->webContext && static_cast<WifiWebContext*>(self->webContext)->wifiManager) {
             ESP_LOGW(TAG, "clearing wifi credentials and rebooting");
             vTaskDelay(pdMS_TO_TICKS(500));
-            self->webContext->wifiManager->clear();
+            static_cast<WifiWebContext*>(self->webContext)->wifiManager->clear();
         }
     }
     return r;

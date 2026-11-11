@@ -74,7 +74,7 @@
 #include "MqttClient.h"
 #include "NvsStorageManager.h"
 #include "Settings.h"
-#include "WebServer.h"
+#include "WifiWebServer.h"
 #include "WifiManager.h"
 
 #include "Actions.h"
@@ -959,7 +959,7 @@ extern "C" void app_main(void) {
 
     // Web server: /healthz, /reset, /set_hostname plus /firmware, /config,
     // /config/reset, /can/ids, /can/dump, /can/status, /can/reset.
-    static WebContext webctx(&wifi);
+    static WifiWebContext webctx(&wifi);
     static CanWebServer web(&webctx, settings, bus, table, signals, mqtt, outputs, gestures,
                             modbus, canClock);
     web.start();

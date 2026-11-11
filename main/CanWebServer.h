@@ -9,7 +9,7 @@
 #include "CanClock.h"
 #include "ModbusBus.h"
 #include "JsonWrapper.h"
-#include "WebServer.h"
+#include "WifiWebServer.h"
 
 struct Settings;
 class CanBus;
@@ -55,9 +55,9 @@ bool applyOutput(OutputBank& outputs, const std::string& name, const std::string
 //   GET  /signals       the decode table currently in use (JSON)
 //   POST /signals       replace it (validated before it is stored)
 // Handlers recover this instance from req->user_ctx.
-class CanWebServer : public WebServer {
+class CanWebServer : public WifiWebServer {
 public:
-    CanWebServer(WebContext* ctx, Settings& settings, CanBus& bus, FrameTable& table,
+    CanWebServer(WifiWebContext* ctx, Settings& settings, CanBus& bus, FrameTable& table,
                  SignalTable& signals, MqttClient& mqtt, OutputBank& outputs,
                  GestureEngine& gestures, ModbusBus& modbus, CanClock& clock);
 
