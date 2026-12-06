@@ -79,6 +79,9 @@
 
 #include "Actions.h"
 #include "CanBus.h"
+#include <cJSON.h>
+
+#include "BleBike.h"
 #include "CanClock.h"
 #include "CanWebServer.h"
 #include "ModbusBus.h"
@@ -644,7 +647,8 @@ extern "C" void app_main(void) {
 
     // Wi-Fi: ESP-Touch v2 provisioning on first boot, else reconnect. onGotIp
     // feeds OTA rollback verification; publishes queue until MQTT connects.
-    static WiFiManager wifi(nvs, onGotIp, nullptr);
+    static WiFiManager wifi(nvs, onGotIp, nullptr, /*clear=*/false,
+                            /*ap_portal=*/true, "mqttcan");
     std::string host = settings.sensorName;
     wifi.configSetHostName(host);
 
@@ -795,8 +799,42 @@ extern "C" void app_main(void) {
         d.AddItem("state", std::string(on ? "on" : "off"));
         d.AddItem("by",    std::string(by));
         publishAsync(outputTopic, d.ToString());
+        blebike::noteOutput(name, on);
         ESP_LOGI(TAG, "output %s -> %s (%s)", name.c_str(), on ? "on" : "off", by);
     });
+
+    // The phone link: the same two commands the broker accepts, so the app, a
+    // gesture and Node-RED all end up in applyOutput().
+    blebike::init([](const std::string& line) -> std::string {
+        cJSON* root = cJSON_Parse(line.c_str());
+        if (root == nullptr) return R"({"err":"json"})";
+
+        const cJSON* outName = cJSON_GetObjectItem(root, "output");
+        const cJSON* outSet  = cJSON_GetObjectItem(root, "set");
+        const cJSON* settingsJson = cJSON_GetObjectItem(root, "settings");
+        std::string reply = R"({"ok":1})";
+
+        if (cJSON_IsString(outName) && cJSON_IsString(outSet) && app.outputs != nullptr) {
+            std::string err;
+            if (!applyOutput(*app.outputs, outName->valuestring, outSet->valuestring,
+                             "ble", err)) {
+                ESP_LOGW(TAG, "ble output: %s", err.c_str());
+                reply = std::string("{\"err\":\"") + err + "\"}";
+            }
+        } else if (settingsJson != nullptr) {
+            char* text = cJSON_PrintUnformatted(settingsJson);
+            JsonWrapper doc = JsonWrapper::Parse(text ? text : "{}");
+            if (text != nullptr) cJSON_free(text);
+            app.settings->loadFromJson(doc);
+            app.settings->save();
+            app.settings->log();
+        } else {
+            reply = R"({"err":"unknown"})";
+        }
+        cJSON_Delete(root);
+        return reply;
+    });
+    blebike::start();
 
     // The first resolved state after each port start, then transitions only — not
     // every failed cycle: a node that is unplugged over winter should cost one
@@ -868,6 +906,7 @@ extern "C" void app_main(void) {
                     // Nothing on this task is allowed to block: it drains the
                     // RX queue, and a stall here costs frames. The actual
                     // switching happens on the actions task.
+                    blebike::noteSignal(*ds.name, ds.text, ds.value, ds.isEnum);
                     if (ds.isEnum) {
                         outputs.onSignal(*ds.name, ds.text);
                         gestures.onSignal(*ds.name, ds.text, f.recvUs);

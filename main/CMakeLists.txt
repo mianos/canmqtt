@@ -2,9 +2,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 idf_component_register(SRCS "main.cpp" "CanBus.cpp" "FrameTable.cpp" "CanWebServer.cpp" "SignalTable.cpp"
-                            "Actions.cpp" "ModbusBus.cpp" "CanClock.cpp"
+                            "Actions.cpp" "ModbusBus.cpp" "CanClock.cpp" "BleBike.cpp"
                        INCLUDE_DIRS "."
                        REQUIRES
+                         bt
                          nvsstoragemanager
                          wifimanager
                          settingsbase

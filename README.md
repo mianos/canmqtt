@@ -525,6 +525,59 @@ Front wheel speed on `294` has carried `~0.06` since 2013 while the rear on
 the two wheels must agree, so `scale = 0.06 × rear_raw / front_raw`. Treat every
 mapping as a hypothesis until you have confirmed it on your own bike.
 
+## Provisioning
+
+Two ways to hand a blank board its credentials, chosen at build time:
+
+- **AP portal** — the board raises an open access point named `mqttcan` and
+  serves a small form at `192.168.4.1`. A DNS hijack answers every lookup, so the
+  page appears whatever address the phone tries. This is what this build uses.
+- **ESP-Touch v2** — the older SmartConfig path, still there for builds that
+  pass `ap_portal=false`.
+
+The portal opens only when the board has no stored network, or after the stored
+one has refused a run of joins — a working install never sees it.
+
+The component is `wifimanager` from the mianesp `ap-portal` branch (eleven
+commits ahead of `main`, all of them wifimanager). `main/idf_component.yml` pins
+that branch; the other mianesp components stay on `main`, and the pin should go
+back to `main` once the branch is merged.
+
+**An OTA does not reprovision.** Credentials live in NVS and are written only by
+the portal or ESP-Touch path, so upgrading a working board leaves it on the same
+network. `cmnd/mqttcan/reprovision` is the deliberate way to wipe them.
+
+## Phone link (BLE)
+
+A NimBLE peripheral, advertising as `mqttcan`, one service `0xB1C0`:
+
+| Characteristic | Properties | Payload |
+|---|---|---|
+| `0xB1C1` | read, notify | snapshot JSON, 5 Hz while subscribed |
+| `0xB1C2` | write, write-without-response | command JSON, newline terminated, chunked to MTU |
+| `0xB1C3` | notify | reply line for a command |
+
+The snapshot is built from the decoded signals, not from the bus:
+
+```json
+{"v":1,"seq":41,"spd":87,"rpm":3100,"gear":"4","eng":88.5,"amb":24.5,
+ "fuel":62.0,"f":2.30,"r":2.80,"odo":122954,"grips":40,"ign":"on",
+ "run":"running","stand":"up","high":"off","turn":"none","esa":"1",
+ "out":[1,0]}
+```
+
+`out` is the relay state, so a dash shows what the front node is actually doing
+rather than what the app last asked for. Commands take the same shape as the
+MQTT topics and land in the same handlers:
+
+```json
+{"output":"driving0","set":"on"}
+{"settings":{"can_bitrate":125000}}
+```
+
+BLE and the Wi-Fi station coexist, so the phone keeps its mobile data while
+connected — which is what Android Auto maps need.
+
 ## Test annotations
 
 Decoding is correlation, so a capture is only as good as the record of what you

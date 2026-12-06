@@ -45,3 +45,14 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
 # C++: mianesp components use std::function / std::regex.
 CONFIG_COMPILER_CXX_EXCEPTIONS=y
 CONFIG_COMPILER_CXX_RTTI=y
+
+# BLE link for the phone dash (main/BleBike.cpp). NimBLE rather than Bluedroid:
+# the S3 has no Classic radio, so only the smaller LE-only stack is wanted.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+# One phone at a time, with room for a full snapshot in one notification.
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=247
