@@ -226,8 +226,6 @@ void onSync() {
     ble_hs_util_ensure_addr(0);
     ble_hs_id_infer_auto(0, &s_addrType);
     if (ble_svc_gap_device_name_set("mqttcan") != 0) ESP_LOGW(TAG, "device name");
-    ble_gatts_count_cfg(s_svcs);
-    ble_gatts_add_svcs(s_svcs);
     advertise();
     ESP_LOGI(TAG, "advertising as mqttcan, service 0x%04X", kSvcUuid);
 }
@@ -254,6 +252,15 @@ void init(CommandFn onCommand) {
     s_lock = xSemaphoreCreateMutex();
     buildGatt();
     nimble_port_init();
+
+    // Registered before the host task starts. Doing it from the sync callback
+    // is too late: the GATT server is already up, so count_cfg and add_svcs
+    // return success and the attributes never reach the table a client reads -
+    // the peripheral advertises, connects, and offers only 0x1800/0x1801.
+    ble_svc_gap_init();
+    ble_svc_gatt_init();
+    ble_gatts_count_cfg(s_svcs);
+    ble_gatts_add_svcs(s_svcs);
     ble_hs_cfg.sync_cb = onSync;
     nimble_port_freertos_init(hostTask);
 }
