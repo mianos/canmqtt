@@ -253,10 +253,7 @@ void init(CommandFn onCommand) {
     buildGatt();
     nimble_port_init();
 
-    // Registered before the host task starts. Doing it from the sync callback
-    // is too late: the GATT server is already up, so count_cfg and add_svcs
-    // return success and the attributes never reach the table a client reads -
-    // the peripheral advertises, connects, and offers only 0x1800/0x1801.
+    // Before the host task: from the sync callback the table is already published.
     ble_svc_gap_init();
     ble_svc_gatt_init();
     ble_gatts_count_cfg(s_svcs);
