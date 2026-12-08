@@ -34,13 +34,16 @@ SemaphoreHandle_t s_lock;
 struct State {
     double speed = 0, rpm = 0, engineC = 0, ambientC = 0, fuel = 0;
     double frontBar = 0, rearBar = 0, odo = 0, grips = 0;
-    char gear[8] = "?";
-    char ignition[8] = "?";
-    char engine[8] = "?";
-    char stand[8] = "?";
-    char turn[12] = "?";
-    char high[8] = "?";
-    char esa[8] = "?";
+    // 16 bytes: the longest enum text is "soft_smooth" at 11 characters, and
+    // "not_fitted" at 10 - an 8 byte buffer truncated them mid-word.
+    char gear[16] = "?";
+    char ignition[16] = "?";
+    char engine[16] = "?";
+    char stand[16] = "?";
+    char turn[16] = "?";
+    char high[16] = "?";
+    char esa[16] = "?";
+    char esaPre[16] = "?";
     bool out[2] = {false, false};
 } s_state;
 
@@ -120,13 +123,14 @@ size_t buildSnapshot(char* buf, size_t size) {
     const int n = snprintf(
         buf, size,
         "{\"v\":1,\"seq\":%u,\"spd\":%.0f,\"rpm\":%.0f,\"gear\":\"%s\","
-        "\"eng\":%.1f,\"amb\":%.1f,\"fuel\":%.1f,\"f\":%.2f,\"r\":%.2f,"
+        "\"eng\":%.1f,\"amb\":%.1f,\"fuel_pct\":%.1f,\"tyre_f\":%.2f,\"tyre_r\":%.2f,"
         "\"odo\":%.0f,\"grips\":%.0f,\"ign\":\"%s\",\"run\":\"%s\","
-        "\"stand\":\"%s\",\"high\":\"%s\",\"turn\":\"%s\",\"esa\":\"%s\","
-        "\"out\":[%d,%d]}\n",
+        "\"stand\":\"%s\",\"high\":\"%s\",\"turn\":\"%s\","
+        "\"esa\":\"%s\",\"esa_pre\":\"%s\",\"out\":[%d,%d]}\n",
         static_cast<unsigned>(seq), st.speed, st.rpm, st.gear, st.engineC, st.ambientC,
         st.fuel, st.frontBar, st.rearBar, st.odo, st.grips, st.ignition, st.engine,
-        st.stand, st.high, st.turn, st.esa, st.out[0] ? 1 : 0, st.out[1] ? 1 : 0);
+        st.stand, st.high, st.turn, st.esa, st.esaPre, st.out[0] ? 1 : 0,
+        st.out[1] ? 1 : 0);
     if (n < 0) return 0;
     return std::min(static_cast<size_t>(n), size - 1);
 }
@@ -285,6 +289,7 @@ void noteSignal(const std::string& name, const std::string& text, double value,
         else if (name == "turn_signals") copyText(s_state.turn, sizeof s_state.turn, text);
         else if (name == "high_beam") copyText(s_state.high, sizeof s_state.high, text);
         else if (name == "esa_damping") copyText(s_state.esa, sizeof s_state.esa, text);
+        else if (name == "esa_preload") copyText(s_state.esaPre, sizeof s_state.esaPre, text);
     }
     xSemaphoreGive(s_lock);
 }
