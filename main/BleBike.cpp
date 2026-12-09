@@ -34,6 +34,7 @@ SemaphoreHandle_t s_lock;
 struct State {
     double speed = 0, rpm = 0, engineC = 0, ambientC = 0, fuel = 0;
     double frontBar = 0, rearBar = 0, odo = 0, grips = 0;
+    double throttle = 0, throttleValve = 0, rearKmh = 0, frontM = 0, rearM = 0;
     // 16 bytes: the longest enum text is "soft_smooth" at 11 characters, and
     // "not_fitted" at 10 - an 8 byte buffer truncated them mid-word.
     char gear[16] = "?";
@@ -44,6 +45,10 @@ struct State {
     char high[16] = "?";
     char esa[16] = "?";
     char esaPre[16] = "?";
+    char absState[16] = "?";
+    char brake[16] = "?";
+    char lamp[16] = "?";
+    char clutch[16] = "?";
     bool out[2] = {false, false};
 } s_state;
 
@@ -126,11 +131,12 @@ size_t buildSnapshot(char* buf, size_t size) {
         "\"eng\":%.1f,\"amb\":%.1f,\"fuel_pct\":%.1f,\"tyre_f\":%.2f,\"tyre_r\":%.2f,"
         "\"odo\":%.0f,\"grips\":%.0f,\"ign\":\"%s\",\"run\":\"%s\","
         "\"stand\":\"%s\",\"high\":\"%s\",\"turn\":\"%s\","
-        "\"esa\":\"%s\",\"esa_pre\":\"%s\",\"out\":[%d,%d]}\n",
+        "\"esa\":\"%s\",\"esa_pre\":\"%s\",\"thr\":%.0f,\"thrv\":%.0f,\"vr\":%.0f,\"abs\":\"%s\",\"brake\":\"%s\",\"lamp\":\"%s\",\"clutch\":\"%s\",\"out\":[%d,%d]}\n",
         static_cast<unsigned>(seq), st.speed, st.rpm, st.gear, st.engineC, st.ambientC,
         st.fuel, st.frontBar, st.rearBar, st.odo, st.grips, st.ignition, st.engine,
-        st.stand, st.high, st.turn, st.esa, st.esaPre, st.out[0] ? 1 : 0,
-        st.out[1] ? 1 : 0);
+        st.stand, st.high, st.turn, st.esa, st.esaPre, st.throttle,
+        st.throttleValve, st.rearKmh, st.absState, st.brake, st.lamp, st.clutch,
+        st.out[0] ? 1 : 0, st.out[1] ? 1 : 0);
     if (n < 0) return 0;
     return std::min(static_cast<size_t>(n), size - 1);
 }
@@ -140,7 +146,7 @@ int access(uint16_t, uint16_t, struct ble_gatt_access_ctxt* ctxt, void*) {
 
     if (ble_uuid_cmp(uuid, &s_snapUuid.u) == 0) {
         if (ctxt->op != BLE_GATT_ACCESS_OP_READ_CHR) return BLE_ATT_ERR_UNLIKELY;
-        char buf[512];
+        char buf[768];
         const size_t len = buildSnapshot(buf, sizeof buf);
         return os_mbuf_append(ctxt->om, buf, len) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
@@ -240,7 +246,7 @@ void hostTask(void*) {
 }
 
 void snapTask(void*) {
-    static char buf[512];
+    static char buf[768];
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(kSnapMs));
         if (!s_connected || !s_subscribed) continue;
@@ -281,6 +287,11 @@ void noteSignal(const std::string& name, const std::string& text, double value,
     else if (name == "rdc_rear_bar") s_state.rearBar = value;
     else if (name == "odometer_km") s_state.odo = value;
     else if (name == "heated_grips") s_state.grips = value;
+    else if (name == "throttle_pct") s_state.throttle = value;
+    else if (name == "throttle_valve_pct") s_state.throttleValve = value;
+    else if (name == "rear_wheel_speed_kmh") s_state.rearKmh = value;
+    else if (name == "front_distance_m") s_state.frontM = value;
+    else if (name == "rear_distance_m") s_state.rearM = value;
     else if (isEnum) {
         if (name == "gear") copyText(s_state.gear, sizeof s_state.gear, text);
         else if (name == "ignition") copyText(s_state.ignition, sizeof s_state.ignition, text);
@@ -290,6 +301,10 @@ void noteSignal(const std::string& name, const std::string& text, double value,
         else if (name == "high_beam") copyText(s_state.high, sizeof s_state.high, text);
         else if (name == "esa_damping") copyText(s_state.esa, sizeof s_state.esa, text);
         else if (name == "esa_preload") copyText(s_state.esaPre, sizeof s_state.esaPre, text);
+        else if (name == "abs") copyText(s_state.absState, sizeof s_state.absState, text);
+        else if (name == "brake_levers") copyText(s_state.brake, sizeof s_state.brake, text);
+        else if (name == "lamp_fault") copyText(s_state.lamp, sizeof s_state.lamp, text);
+        else if (name == "clutch_kill") copyText(s_state.clutch, sizeof s_state.clutch, text);
     }
     xSemaphoreGive(s_lock);
 }
