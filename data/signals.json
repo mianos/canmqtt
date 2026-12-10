@@ -362,8 +362,9 @@
             "0": "none",
             "1": "low_beam",
             "4": "high_beam",
-            "8": "signals"
-          }
+            "8": "position"
+          },
+          "_note": "8 is the front position (running) lamp on this machine, measured: 0x00 with every lamp good, 0x08 for two hours with that lamp's connector off, and back to 0x00 in the first frame after it was repaired with the engine idling. The RealDash K25 table calls 8 'signals' and 1 and 4 low and high beam; that is another owner's reading, never seen on this bike, and pulling both beam lamps live left this nibble at 8."
         },
         {
           "name": "fuel_to_reserve_pct",
