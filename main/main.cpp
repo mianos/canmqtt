@@ -294,9 +294,15 @@ esp_err_t handleReprovision(MqttClient*, const std::string&, const JsonWrapper&,
 // --- OTA rollback verification (see mqttradar/ws-voice for the rationale) ---
 SemaphoreHandle_t s_got_ip = nullptr;
 
+// Wi-Fi state the rejoin keeper shares with the handlers below.
+std::atomic<bool> s_wifiUp{false};
+std::atomic<bool> s_ignOn{false};
+TaskHandle_t s_wifiKeeper = nullptr;
+
 void onGotIp(void*, esp_event_base_t base, int32_t id, void*) {
-    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP && s_got_ip) {
-        xSemaphoreGive(s_got_ip);
+    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        s_wifiUp = true;
+        if (s_got_ip) xSemaphoreGive(s_got_ip);
     }
 }
 
@@ -312,12 +318,50 @@ void onWifiEvent(void*, esp_event_base_t base, int32_t id, void* data) {
         // Common ones: 201 NO_AP_FOUND (wrong SSID, out of range, or 5GHz-only),
         // 202 AUTH_FAIL / 15 4WAY_HANDSHAKE_TIMEOUT (wrong password),
         // 205 CONNECTION_FAIL, 3 AUTH_LEAVE.
+        s_wifiUp = false;
         ESP_LOGW(TAG, "wifi disconnected from '%.*s': reason %d",
                  e->ssid_len, (const char*)e->ssid, e->reason);
     } else if (id == WIFI_EVENT_STA_CONNECTED) {
         auto* e = static_cast<wifi_event_sta_connected_t*>(data);
         ESP_LOGI(TAG, "wifi associated with '%.*s' on channel %d",
                  e->ssid_len, (const char*)e->ssid, e->channel);
+    }
+}
+
+// Wi-Fi recovery at a stop.
+//
+// The station retries a lost AP by itself, but it retries blind: at the far end of
+// a ride all it knows is that nothing answers, and the handler that would have
+// logged why is the one WiFiManager's own reconnect races. The join that actually
+// matters happens in the seconds between stopping at home and switching the key
+// off, because switched 12V is all the power this board gets - so on every stop
+// ask once more, and scan first, because the access point cannot report a client
+// it never heard and the scan is the only record of whether home was audible.
+void wifiScanAndRejoin(const char* why) {
+    wifi_ap_record_t cur = {};
+    if (esp_wifi_sta_get_ap_info(&cur) == ESP_OK) return;  // still associated, just no IP yet
+
+    wifi_scan_config_t cfg = {};
+    wifi_ap_record_t found[8] = {};
+    uint16_t n = 8;
+    const esp_err_t err = esp_wifi_scan_start(&cfg, true);
+    if (err == ESP_OK) esp_wifi_scan_get_ap_records(&n, found);
+    ESP_LOGI(TAG, "wifi rejoin (%s): scan %s, %u visible", why,
+             err == ESP_OK ? "ok" : esp_err_to_name(err), static_cast<unsigned>(n));
+    for (uint16_t i = 0; i < n && i < 5; i++) {
+        ESP_LOGI(TAG, "  '%s' %d dBm ch%u", reinterpret_cast<const char*>(found[i].ssid),
+                 found[i].rssi, static_cast<unsigned>(found[i].primary));
+    }
+    esp_wifi_disconnect();  // ESP_ERR_WIFI_NOT_CONNECT when it is already down; fine
+    esp_wifi_connect();
+}
+
+void wifiKeeperTask(void*) {
+    for (;;) {
+        // Woken by the engine stopping, or every five minutes as a backstop.
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5 * 60 * 1000));
+        if (s_wifiUp || !s_ignOn) continue;
+        wifiScanAndRejoin("stop");
     }
 }
 
@@ -908,6 +952,13 @@ extern "C" void app_main(void) {
                     // switching happens on the actions task.
                     blebike::noteSignal(*ds.name, ds.text, ds.value, ds.isEnum);
                     if (ds.isEnum) {
+                        if (*ds.name == "ignition") {
+                            s_ignOn = ds.text == "on";
+                        } else if (*ds.name == "engine" && ds.text == "stopped" &&
+                                   s_wifiKeeper != nullptr) {
+                            // Non-blocking and from a task that must not stall.
+                            xTaskNotifyGive(s_wifiKeeper);
+                        }
                         outputs.onSignal(*ds.name, ds.text);
                         gestures.onSignal(*ds.name, ds.text, f.recvUs);
                     }
@@ -1004,6 +1055,9 @@ extern "C" void app_main(void) {
     web.start();
 
     xTaskCreate(otaVerifyTask, "ota_verify", 4096, nullptr, 4, nullptr);
+    // Below the bus and Modbus tasks: a scan blocks for seconds and nothing
+    // depends on it happening quickly.
+    xTaskCreate(wifiKeeperTask, "wifi_keeper", 4096, nullptr, 2, &s_wifiKeeper);
     xTaskCreate(telemetryTask, "telemetry", 4096, &app, 4, nullptr);
     xTaskCreate(actionsTask,   "actions",   4096, &app, 4, nullptr);
     // Separate from "actions" because a Modbus transaction blocks for up to
