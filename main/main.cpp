@@ -296,7 +296,6 @@ SemaphoreHandle_t s_got_ip = nullptr;
 
 // Wi-Fi state the rejoin keeper shares with the handlers below.
 std::atomic<bool> s_wifiUp{false};
-std::atomic<bool> s_ignOn{false};
 TaskHandle_t s_wifiKeeper = nullptr;
 
 void onGotIp(void*, esp_event_base_t base, int32_t id, void*) {
@@ -332,11 +331,14 @@ void onWifiEvent(void*, esp_event_base_t base, int32_t id, void* data) {
 //
 // The station retries a lost AP by itself, but it retries blind: at the far end of
 // a ride all it knows is that nothing answers, and the handler that would have
-// logged why is the one WiFiManager's own reconnect races. The join that actually
-// matters happens in the seconds between stopping at home and switching the key
-// off, because switched 12V is all the power this board gets - so on every stop
-// ask once more, and scan first, because the access point cannot report a client
-// it never heard and the scan is the only record of whether home was audible.
+// logged why is the one WiFiManager's own reconnect races.
+//
+// The window is the accessory one: the bike holds accessory power for about three
+// minutes after the key goes off, which is the whole opportunity a ride home gets
+// to report itself, and it starts at the exact moment the ignition reads off. So
+// the engine stopping and the key going off both wake this task, and it scans
+// first, because an access point cannot report a client it never heard - the scan
+// is the only record of whether home was audible at all.
 void wifiScanAndRejoin(const char* why) {
     wifi_ap_record_t cur = {};
     if (esp_wifi_sta_get_ap_info(&cur) == ESP_OK) return;  // still associated, just no IP yet
@@ -358,10 +360,13 @@ void wifiScanAndRejoin(const char* why) {
 
 void wifiKeeperTask(void*) {
     for (;;) {
-        // Woken by the engine stopping, or every five minutes as a backstop.
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5 * 60 * 1000));
-        if (s_wifiUp || !s_ignOn) continue;
-        wifiScanAndRejoin("stop");
+        // Woken by the engine stopping or the key going off, else once a minute.
+        const bool event = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60 * 1000)) > 0;
+        if (s_wifiUp) continue;
+        // No ignition gate: the key being off is exactly when accessory power is
+        // still holding the board alive, so that is a join window, not a reason
+        // to stay quiet.
+        wifiScanAndRejoin(event ? "event" : "retry");
     }
 }
 
@@ -952,8 +957,10 @@ extern "C" void app_main(void) {
                     // switching happens on the actions task.
                     blebike::noteSignal(*ds.name, ds.text, ds.value, ds.isEnum);
                     if (ds.isEnum) {
-                        if (*ds.name == "ignition") {
-                            s_ignOn = ds.text == "on";
+                        if (*ds.name == "ignition" && ds.text == "off" &&
+                            s_wifiKeeper != nullptr) {
+                            // Start of the accessory window: see wifiKeeperTask.
+                            xTaskNotifyGive(s_wifiKeeper);
                         } else if (*ds.name == "engine" && ds.text == "stopped" &&
                                    s_wifiKeeper != nullptr) {
                             // Non-blocking and from a task that must not stall.
