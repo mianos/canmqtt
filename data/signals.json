@@ -1,5 +1,5 @@
 {
-  "version": 20,
+  "version": 21,
   "vehicle": "BMW R1200GS (K25)",
   "byte_base": 0,
   "_confirmed_on_vehicle": "2026-09-15, ignition on, engine off, stationary, odometer 118904 km. byte_base 0 verified three ways: 2BC gave engine 24.75C and air 24.75C (cold engine sits at ambient) with gear = N; 2D0 gave ambient 24C from a different sensor; and the odometer appears twice, at 3F8 D1-D3 and 3FF D5-D7, both reading 118904. byte_base 1 gives a 138C air temperature on the same frame.",
@@ -318,7 +318,19 @@
             "D": "6",
             "F": "between"
           },
-          "_note": "The 2013 sheet said the LOW nibble; the current sheet says HIGH, attributed to eight models including the K25, and assigns the low nibble to an oil-level fault flag. High nibble used."
+          "_note": "The 2013 sheet said the LOW nibble; the current sheet says HIGH, attributed to eight models including the K25, and assigns the low nibble to an oil-level fault flag, decoded here as oil_level. High nibble used."
+        },
+        {
+          "name": "oil_level",
+          "bytes": [
+            5
+          ],
+          "nibble": "low",
+          "map": {
+            "2": "ok",
+            "6": "low"
+          },
+          "_note": "The sheet's 'Oil Level Fault' row, and all of it: D5 low nibble, '2 or 6', no model and no polarity, so it does not say which value is the fault. 6 is read as low only because this bike sends 6 while the cluster shows the low-oil symbol, and every 0x2BC frame captured so far - two days, three sessions - reads 6, with a 2 never seen. Until a 2 turns up this is half-tested; the raw nibble is what settles it, not the label."
         },
         {
           "name": "air_temp_c",
