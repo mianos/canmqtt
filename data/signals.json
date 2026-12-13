@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 24,
   "vehicle": "BMW R1200GS (K25)",
   "byte_base": 0,
   "_confirmed_on_vehicle": "2026-09-15, ignition on, engine off, stationary, odometer 118904 km. byte_base 0 verified three ways: 2BC gave engine 24.75C and air 24.75C (cold engine sits at ambient) with gear = N; 2D0 gave ambient 24C from a different sensor; and the odometer appears twice, at 3F8 D1-D3 and 3FF D5-D7, both reading 118904. byte_base 1 gives a 138C air temperature on the same frame.",
@@ -330,7 +330,7 @@
             "2": "low",
             "6": "ok"
           },
-          "_note": "The sheet's 'Oil Level Fault' row: D5 low nibble, '2 or 6', no model, no polarity. 6 is what a healthy bike sends - read with the sump full on level ground, and again while the cluster showed the low-oil symbol, which turned out to be a downhill false trigger rather than a real fault. That leaves 2 as the fault value, never once observed: the reading has been 6 in every 0x2BC frame captured, across three sessions and two days. So this is an inference from what the healthy bike sends, not from a fault being seen."
+          "_note": "The sheet's 'Oil Level Fault' row, and the evidence has gone against it. The nibble has been 6 in every 0x2BC frame captured - ignition off, idling, cluster warning showing, cluster warning gone, and through a full sweep of all six gears and every between-gear state on 2026-12-13 (30 frames, six gears, low nibble 6 throughout). So it is neither the oil fault nor gear: on this bike it is a constant, and the map above is an inference from the healthy value with nothing observed to confirm it. Kept because a change would be interesting, not because it means anything yet."
         },
         {
           "name": "air_temp_c",
