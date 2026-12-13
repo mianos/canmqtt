@@ -48,6 +48,7 @@ struct State {
     char absState[16] = "?";
     char brake[16] = "?";
     char lamp[16] = "?";
+    char oil[16] = "?";
     char clutch[16] = "?";
     bool out[2] = {false, false};
 } s_state;
@@ -131,11 +132,11 @@ size_t buildSnapshot(char* buf, size_t size) {
         "\"eng\":%.1f,\"amb\":%.1f,\"fuel_pct\":%.1f,\"tyre_f\":%.2f,\"tyre_r\":%.2f,"
         "\"odo\":%.0f,\"grips\":%.0f,\"ign\":\"%s\",\"run\":\"%s\","
         "\"stand\":\"%s\",\"high\":\"%s\",\"turn\":\"%s\","
-        "\"esa\":\"%s\",\"esa_pre\":\"%s\",\"thr\":%.0f,\"thrv\":%.0f,\"vr\":%.0f,\"abs\":\"%s\",\"brake\":\"%s\",\"lamp\":\"%s\",\"clutch\":\"%s\",\"out\":[%d,%d]}\n",
+        "\"esa\":\"%s\",\"esa_pre\":\"%s\",\"thr\":%.0f,\"thrv\":%.0f,\"vr\":%.0f,\"abs\":\"%s\",\"brake\":\"%s\",\"lamp\":\"%s\",\"oil\":\"%s\",\"clutch\":\"%s\",\"out\":[%d,%d]}\n",
         static_cast<unsigned>(seq), st.speed, st.rpm, st.gear, st.engineC, st.ambientC,
         st.fuel, st.frontBar, st.rearBar, st.odo, st.grips, st.ignition, st.engine,
         st.stand, st.high, st.turn, st.esa, st.esaPre, st.throttle,
-        st.throttleValve, st.rearKmh, st.absState, st.brake, st.lamp, st.clutch,
+        st.throttleValve, st.rearKmh, st.absState, st.brake, st.lamp, st.oil, st.clutch,
         st.out[0] ? 1 : 0, st.out[1] ? 1 : 0);
     if (n < 0) return 0;
     return std::min(static_cast<size_t>(n), size - 1);
@@ -303,6 +304,7 @@ void noteSignal(const std::string& name, const std::string& text, double value,
         else if (name == "esa_preload") copyText(s_state.esaPre, sizeof s_state.esaPre, text);
         else if (name == "abs") copyText(s_state.absState, sizeof s_state.absState, text);
         else if (name == "brake_levers") copyText(s_state.brake, sizeof s_state.brake, text);
+        else if (name == "oil_level") copyText(s_state.oil, sizeof s_state.oil, text);
         else if (name == "lamp_fault") copyText(s_state.lamp, sizeof s_state.lamp, text);
         else if (name == "clutch_kill") copyText(s_state.clutch, sizeof s_state.clutch, text);
     }
