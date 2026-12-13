@@ -359,9 +359,19 @@ void wifiScanAndRejoin(const char* why) {
 }
 
 void wifiKeeperTask(void*) {
+    // Measured on the bike: the board is still alive about a minute after the
+    // ignition reads off, not the three minutes the accessory circuit suggests,
+    // so a flat minute between retries can miss the whole window. Retry quickly
+    // for three minutes after a stop or a key-off, then settle back.
+    const int64_t kFastUs = 20LL * 1000 * 1000;
+    const int64_t kWindowUs = 3LL * 1000 * 1000 * 1000;
+    int64_t fastUntil = 0;
+    TickType_t wait = pdMS_TO_TICKS(60 * 1000);
     for (;;) {
-        // Woken by the engine stopping or the key going off, else once a minute.
-        const bool event = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60 * 1000)) > 0;
+        const bool event = ulTaskNotifyTake(pdTRUE, wait) > 0;
+        if (event) fastUntil = esp_timer_get_time() + kWindowUs;
+        const bool fast = esp_timer_get_time() < fastUntil;
+        wait = (fast ? kFastUs : 60LL * 1000 * 1000) / 1000;
         if (s_wifiUp) continue;
         // No ignition gate: the key being off is exactly when accessory power is
         // still holding the board alive, so that is a join window, not a reason
