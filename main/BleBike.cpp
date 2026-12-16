@@ -156,6 +156,7 @@ int access(uint16_t, uint16_t, struct ble_gatt_access_ctxt* ctxt, void*) {
         if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR) return BLE_ATT_ERR_UNLIKELY;
         // Chunked by the client: accumulate until a newline ends the command.
         const uint16_t len = OS_MBUF_PKTLEN(ctxt->om);
+        if (len >= sizeof s_cmd) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
         if (s_cmdLen + len >= sizeof s_cmd) s_cmdLen = 0;
         if (os_mbuf_copydata(ctxt->om, 0, len, s_cmd + s_cmdLen) != 0) {
             return BLE_ATT_ERR_UNLIKELY;

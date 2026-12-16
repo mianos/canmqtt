@@ -730,9 +730,9 @@ extern "C" void app_main(void) {
     {
         wifi_config_t cur = {};
         if (esp_wifi_get_config(WIFI_IF_STA, &cur) == ESP_OK) {
-            ESP_LOGI(TAG, "wifi sta config: ssid='%s' (%d chars), password %s",
+            ESP_LOGI(TAG, "wifi sta config: ssid='%.32s' (%d chars), password %s",
                      (const char*)cur.sta.ssid,
-                     (int)strlen((const char*)cur.sta.ssid),
+                     (int)strnlen((const char*)cur.sta.ssid, sizeof cur.sta.ssid),
                      cur.sta.password[0] ? "set" : "EMPTY");
         }
     }
