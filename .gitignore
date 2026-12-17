@@ -11,3 +11,4 @@ tags
 .vscode/
 .claude/
 .devcontainer/
+.clangd
