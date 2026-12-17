@@ -12,3 +12,4 @@ tags
 .claude/
 .devcontainer/
 .clangd
+.defaults.sha
